@@ -1,111 +1,69 @@
-# img-to-ASCII-converter
-img2ascii  Turn any image into colored ASCII art — right in your terminal, or exported as HTML, ANSI, or plain text.
-
 # img2ascii
 
-Turn any image into colored ASCII art — right in your terminal, or exported as HTML, ANSI, or plain text.
+Convert images into colored ASCII art for the terminal, or export them as HTML, ANSI text, plain text, or PNG.
 
+![ASCII art preview](Preview%20image%20.png)
 
+## Install
 
-!ASCII art example
+Python 3.10 or newer is required. Install Pillow and NumPy with:
 
-<img width="512" height="512" alt="image" src="Preview image .png" />
+    python3 -m pip install -r requirements.txt
 
-## Features
+Or create an isolated environment:
 
-- 🖼️ Works with PNG, JPG, JPEG, BMP, GIF, and anything else Pillow can open
-- 🎨 True-color ANSI output in the terminal
-- 🧼 Proper alpha compositing — transparent PNGs no longer render as garbage background noise
-- 📈 Automatic contrast stretching so flat-color and cartoon/sticker-style images use the full ASCII ramp instead of collapsing into a few symbols
-- 💾 Export to `.html` (colored, browser-viewable), `.ansi` (colored terminal text), or `.txt` (plain ASCII)
-- 📐 Size by row count or column width, with automatic terminal character aspect correction
-- 🔵 Optional dot-only mode for colorful images where shading matters less than color
-- 🧠 Interactive mode recommends row count and dot-mode based on the image itself
-- 🎛️ Custom ASCII ramps, invertible brightness mapping, adjustable aspect correction
-- 🛡️ Overwrite protection on existing output files
+    python3 -m venv .venv
+    . .venv/bin/activate
+    python -m pip install -r requirements.txt
 
-## Requirements
+The converter works locally and does not access the network at runtime.
 
-- Python 3
-- [Pillow](https://python-pillow.org/)
-- [NumPy](https://numpy.org/)
+## Use
 
-```bash
-pip install pillow numpy
-```
+Run without arguments for the interactive prompts:
 
-## Usage
+    python3 main.py
 
-### Interactive mode
+Convert and save a file:
 
-Just run the script with no arguments and follow the prompts:
+    python3 main.py photo.jpg --rows 60 --output result.html
+    python3 main.py photo.jpg --width 100 --bg-color white --output result.png
 
-```bash
-python3 main.py
-```
+Print a preview without writing a file. Piped output is plain text automatically:
 
-You'll be asked for an image path, size, output file, and whether to use dot mode — with smart defaults recommended based on the image itself.
-
-### Command-line mode
-
-```bash
-python3 main.py image.png --rows 60 --output ascii_output.html
-```
-
-**Full example with all the extras:**
-
-```bash
-python3 main.py cartoon.png \
-  --rows 80 \
-  --bg-color white \
-  --output result.html \
-  --force
-```
+    python3 main.py photo.jpg --rows 60 --preview-only
+    python3 main.py photo.jpg --rows 60 --preview-only --no-color
+    python3 main.py photo.jpg --rows 60 --preview-only | less
 
 ## Options
 
 | Flag | Description |
 | --- | --- |
-| `image` | Optional image path. If omitted, interactive mode starts. |
-| `--rows N` | Target ASCII art height in rows. |
-| `--width N` | Target ASCII art width in columns. |
-| `--output PATH` | Output file. Defaults to `ascii_output.html`. Format is inferred from the extension (`.html`/`.htm`, `.ansi`/`.ans`, or plain text). |
-| `--invert` / `--no-invert` | Toggle inverted brightness mapping for dark terminal backgrounds. Inverted is the default. |
-| `--dots` | Use only dot characters — good for colorful images where color matters more than shading. |
-| `--ramp TEXT` | Custom characters, ordered darkest to brightest. |
-| `--bg-color black\|white` | Background color to composite transparent images onto. Defaults to `black`. |
-| `--no-contrast-stretch` | Disable automatic brightness contrast stretching. |
-| `--aspect-correction N` | Terminal character aspect correction. Defaults to `0.5`. |
-| `--force` | Overwrite the output file if it already exists. |
+| image | Optional image path. Omit it to start interactive mode. |
+| --rows N / --width N | Set output height or width in terminal characters. Mutually exclusive. Default: 80 rows. |
+| --output PATH | Output path. .html/.htm, .ansi/.ans, .png, and other suffixes select HTML, ANSI, PNG, and plain text respectively. Default: ascii_output.html. |
+| --preview-only | Print the conversion without creating an output file or a save message. |
+| --no-color | Print the terminal preview without ANSI color. File exports keep their selected format and color. |
+| --invert / --no-invert | Control brightness mapping. Inversion is enabled by default for dark terminal backgrounds. |
+| --dots | Use dots for foreground shading. Transparent cells and guessed opaque edge backgrounds are still cleared unless --keep-background is set. |
+| --braille | Pack 2 by 4 image pixels into each Unicode Braille character. Cannot be combined with --dots. |
+| --dither | Apply an 8 by 8 Bayer ordered-dither pattern before mapping brightness. Off by default. |
+| --ramp TEXT | Custom characters from darkest to brightest. |
+| --bg-color spaces\|black\|white | Composite transparent pixels over black or white and set the background treatment. Default: spaces. |
+| --keep-background | Disable heuristic cleanup of opaque edge regions. Transparency is still handled. |
+| --no-contrast-stretch | Disable automatic brightness stretching. |
+| --aspect-correction N | Terminal character aspect correction. Default: 0.5. Must be finite and greater than zero. |
+| --force | Replace an existing output file. Never permits replacing the source image itself. |
 
-`--rows` and `--width` are mutually exclusive.
+Image commands return a nonzero exit status and explain errors on standard error when the input, conversion settings, or output cannot be used. The output grid is limited to one million cells to keep accidental huge resizes bounded.
 
-## How it works
+## Rendering notes
 
-1. **Load & composite** — the image is opened with Pillow. If it has transparency, it's alpha-composited onto a solid background (`--bg-color`) instead of just dropping the alpha channel, which used to leave garbage colors behind in "transparent" areas.
-2. **Resize** — the image is resized to the target rows/columns using Lanczos resampling, with a correction factor applied so the output doesn't look squashed or stretched in a monospace terminal.
-3. **Brightness** — each pixel's brightness is computed with the standard luminance formula (`0.299R + 0.587G + 0.114B`), then contrast-stretched so low-contrast source images still use the full range of ASCII characters.
-4. **Character mapping** — brightness values are mapped onto an ASCII ramp (`@%#*+=-:. ` by default, or a custom one via `--ramp`).
-5. **Background cleanup** — cells that came from transparent or flat background regions are converted to lightweight characters so backgrounds render as clean space, not dense symbol noise.
-6. **Render** — output is printed as true-color ANSI in the terminal, and saved as HTML, ANSI text, or plain text depending on the output file extension.
+EXIF orientation is applied before recommendations and rendering. Transparent image pixels retain their alpha mask for cleanup after compositing. Opaque edge cleanup is a heuristic based on colors sampled at the image corners; use --keep-background when those corners belong to the artwork.
 
-## Example
+Braille uses a 2 by 4 pixel footprint per terminal character. The 2x4 pixel geometry is used to size the rendered grid. Ordered dithering changes local brightness thresholds to show more tonal texture; it can also make flat areas look grainier.
 
-Converting a transparent PNG cartoon image at 60 rows:
-
-```bash
-python3 main.py peashooter.png --rows 60 --bg-color black --output result.html
-```
-
-Produces a clean, colored ASCII silhouette with the background rendered as empty space instead of solid `@` characters — a bug that existed in earlier versions before proper alpha compositing was added.
-
-## Roadmap
-
-- [ ] Automated tests for sizing, brightness mapping, and format selection
-- [ ] `--preview-only` flag to print without saving
-- [ ] `--no-color` flag for plain terminal output
-- [ ] Sample images and example outputs included in the repo
-- [ ] `requirements.txt` for easier setup
+PNG export rasterizes the colored monospace grid with a locally installed monospace font. The converter checks common DejaVu Sans Mono, Courier New, and Consolas font locations, then falls back to Pillow's built-in font. No font files are bundled. Braille cells are drawn as dots directly. Other custom Unicode ramp glyphs still depend on the selected font and may be substituted or displayed as missing-glyph boxes. HTML, ANSI, and text exports preserve their original character content.
 
 ## License
 
